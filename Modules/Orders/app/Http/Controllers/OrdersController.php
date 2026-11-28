@@ -701,7 +701,9 @@ class OrdersController extends Controller
             });
         }
         if ($request->filled('shipping_id')) {
-            $query->where('shipping_id', $request->shipping_id);
+            $query->whereHas('shipping', function ($q) use ($request) {
+                $q->where('title', $request->shipping_id);
+            });
         }
 
         $orders = $query->orderByDesc('created_at')->orderByDesc('id')->get();

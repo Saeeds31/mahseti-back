@@ -136,6 +136,12 @@ class UsersController extends Controller
             unset($data['password']);
         }
         $user->update($data);
+        if (!$user->wallet()->exists()) {
+            Wallet::create([
+                'user_id' => $user->id,
+                'balance' => 0,
+            ]);
+        }
         return response()->json($user->load(['roles', 'addresses', 'wallet']));
     }
 
