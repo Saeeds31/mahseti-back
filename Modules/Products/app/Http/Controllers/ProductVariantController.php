@@ -38,6 +38,7 @@ class ProductVariantController extends Controller
             // اطلاعات پایه تنوع
             $variantFields = [
                 'wp_added' => false,
+                'show_front' => true,
                 'sku'   => $variantData['sku'] ?? null,
                 'price' => $variantData['price'],
                 'stock' => $variantData['stock'] ?? 0,
@@ -140,6 +141,7 @@ class ProductVariantController extends Controller
         $data = $request->validate([
             'variants' => 'required|array',
             'variants.*.id' => 'nullable|exists:product_variants,id',
+            'variants.*.show_front' => 'nullable|boolean',
             'variants.*.sku' => 'nullable|string|max:255',
             'variants.*.price' => 'required|numeric',
             'variants.*.stock' => 'nullable|integer',
@@ -208,6 +210,7 @@ class ProductVariantController extends Controller
 
                     $variantFields = [
                         'wp_added' => false,
+                        'show_front'   => $variantData['show_front'] ?? true,
                         'sku'   => $variantData['sku'] ?? null,
                         'price' => $variantData['price'],
                         'stock' => $variantData['stock'] ?? 0,
@@ -229,6 +232,7 @@ class ProductVariantController extends Controller
                 } else {
                     // واریانت جدید → همیشه wp_added=false
                     $variantFields = [
+                        'show_front'   => $variantData['show_front'] ?? true,
                         'sku'      => $variantData['sku'] ?? null,
                         'price'    => $variantData['price'],
                         'stock'    => $variantData['stock'] ?? 0,
@@ -260,7 +264,7 @@ class ProductVariantController extends Controller
             // ۴. sync نهایی موجودی محصول
             // ============================================================
             $this->productStockService->sync($product);
-           
+
 
             $notifications->create(
                 "ویرایش تنوع‌های محصول",

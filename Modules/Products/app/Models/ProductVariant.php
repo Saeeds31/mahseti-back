@@ -26,6 +26,7 @@ class ProductVariant extends Model
         'discount_type',
         'discount_start_at',
         'discount_end_at',
+        'show_front'
     ];
 
     protected $appends = ['final_price'];

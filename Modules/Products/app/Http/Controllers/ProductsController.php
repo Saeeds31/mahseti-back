@@ -118,6 +118,7 @@ class ProductsController extends Controller
         $variantData = [
             'price' => $product->price,
             'wp_added' => false,
+            'show_front' => true,
             'stock' => $product->stock ?? 0,
             'sku' => $product->sku,
         ];
@@ -201,6 +202,7 @@ class ProductsController extends Controller
             'price'    => $product->price ?? 0,
             'stock'    => $product->stock ?? 0,
             'wp_added' => false,
+            'show_front' => true,
         ]);
     }
     // آپدیت محصول
