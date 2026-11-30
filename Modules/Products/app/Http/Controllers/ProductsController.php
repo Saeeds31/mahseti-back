@@ -615,6 +615,7 @@ class ProductsController extends Controller
                 'price' => $variant->price,
                 'stock' => $variant->stock,
                 'is_available' => $variant->stock > 0,
+                'show_front' => (bool) $variant->show_front,
                 'values' => $variant->values->map(function ($v) {
                     return [
                         'id' => $v->id,
@@ -662,6 +663,7 @@ class ProductsController extends Controller
                     'discount_type' => $variant->discount_type,
                     'final_price' => $variant->final_price,
                     'is_available' => $variant->stock > 0,
+                    'show_front' => (bool) $variant->show_front,
                     'values' => $variant->values->map(function ($v) {
                         return [
                             'id' => $v->id,
