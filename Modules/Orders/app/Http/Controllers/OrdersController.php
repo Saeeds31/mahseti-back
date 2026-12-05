@@ -1197,7 +1197,7 @@ class OrdersController extends Controller
         // --------------------------------------------------------
         // 6) مبلغ پرداختی
         // --------------------------------------------------------
-        $payable = max(0, $subtotal - $productDiscount - $couponDiscount - $campaignDiscount + $shippingCost);
+        $payable = max(0, $subtotal  - $couponDiscount - $campaignDiscount + $shippingCost);
         return response()->json([
             'success' => true,
             'reservationOrder' => $reservationOrder,
