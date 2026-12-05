@@ -265,8 +265,6 @@ class CardTransferController extends Controller
                 $order->save();
             }
 
-            // پاک کردن سبد خرید
-            Cart::where('user_id', $user->id)->delete();
 
             return response()->json([
                 'success' => true,
@@ -416,6 +414,8 @@ class CardTransferController extends Controller
                     'status' => 'paid',
                     'payment_status' => 'paid'
                 ]);
+                // پاک کردن سبد خرید
+                Cart::where('user_id', $user->id)->delete();
                 try {
                     $this->campaignService->recordOrder($receipt->order->fresh());
                 } catch (\Throwable $e) {
