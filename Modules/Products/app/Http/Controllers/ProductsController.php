@@ -161,7 +161,7 @@ class ProductsController extends Controller
 
         return response()->json($productArray);
     }
-    /**
+    /**f
      * تصمیم‌گیری برای sync موجودی بعد از ویرایش محصول
      */
     protected function handleVariantsSyncAfterUpdate(Product $product): void
