@@ -102,6 +102,7 @@ class OrdersController extends Controller
     {
         $query = Order::with([
             'user',
+            'anipoOrder',
             'address',
             'address.province',
             'address.city',
@@ -672,7 +673,16 @@ class OrdersController extends Controller
     {
         $startDate = Carbon::parse('2026-09-10')->startOfDay();
 
-        $query = Order::with(['items', 'user', 'address', 'address.province', 'address.city', 'shipping', 'gatewayTransactions'])
+        $query = Order::with([
+            'items',
+            'user',
+            'address',
+            'anipoOrder',
+            'address.province',
+            'address.city',
+            'shipping',
+            'gatewayTransactions'
+        ])
             ->where(function ($q) use ($startDate) {
                 $q->where(function ($sub) use ($startDate) {
                     $sub->where('status', 'paid')
@@ -2162,6 +2172,7 @@ class OrdersController extends Controller
             'user',
             'address.province',
             'address.city',
+            'anipoOrder',
             'shipping',
             'gatewayTransactions',
             'items.product',

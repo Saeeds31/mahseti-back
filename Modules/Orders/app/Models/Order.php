@@ -8,6 +8,7 @@ use Modules\Addresses\Models\Address;
 use Modules\Users\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Modules\Anipo\Models\AnipoOrder;
 use Modules\Campaign\Models\Campaign;
 use Modules\Campaign\Models\CampaignTier;
 use Modules\CardTransfer\Models\CardTransferReceipt;
@@ -98,7 +99,7 @@ class Order extends Model
     {
         return $this->belongsTo(Campaign::class);
     }
-    
+
     public function campaignTier()
     {
         return $this->belongsTo(CampaignTier::class);
@@ -199,6 +200,7 @@ class Order extends Model
             'address.province',
             'address.city',
             'shipping',
+            'anipoOrder',
             'campaign',
             'campaignTier',
             'gatewayTransactions',
@@ -306,5 +308,9 @@ class Order extends Model
             GatewayTransaction::class,
             'payable'
         );
+    }
+    public function anipoOrder()
+    {
+        return $this->hasOne(AnipoOrder::class, 'order_id');
     }
 }
