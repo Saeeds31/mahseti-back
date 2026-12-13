@@ -463,14 +463,20 @@ class ProductsController extends Controller
         if ($minPrice = $request->get('min_price')) {
             $query->where(function ($q) use ($minPrice) {
                 $q->where('price', '>=', $minPrice)
-                    ->orWhereHas('variants', fn($v) => $v->where('price', '>=', $minPrice));
+                    ->orWhereHas('variants', function ($v) use ($minPrice) {
+                        $v->where('wp_added', false)
+                            ->where('price', '>=', $minPrice);
+                    });
             });
         }
 
         if ($maxPrice = $request->get('max_price')) {
             $query->where(function ($q) use ($maxPrice) {
                 $q->where('price', '<=', $maxPrice)
-                    ->orWhereHas('variants', fn($v) => $v->where('price', '<=', $maxPrice));
+                    ->orWhereHas('variants', function ($v) use ($maxPrice) {
+                        $v->where('wp_added', false)
+                            ->where('price', '<=', $maxPrice);
+                    });
             });
         }
 
