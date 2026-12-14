@@ -19,7 +19,7 @@ class PaymentCompletionService
         protected NotificationService $notificationService,
         protected SmsService $smsService,
         protected CampaignService $campaignService,
-
+        protected PaymentFailureService $failureService,
     ) {}
 
     public function complete(
@@ -46,11 +46,11 @@ class PaymentCompletionService
                 ]);
 
                 if ($transaction->payable instanceof Order) {
-
-                    $transaction->payable->update([
-                        'payment_status' => 'failed',
-                        'status' => 'failed',
-                    ]);
+                    $this->failureService->failOrder(
+                        order: $transaction->payable,
+                        gatewayTransaction: $transaction,
+                        reason: $verify['message'] ?? 'Payment failed.',
+                    );
                 }
 
                 return;
@@ -118,7 +118,7 @@ class PaymentCompletionService
                     'reservedordercustomer',
                     $user->mobile,
                     $order->id,
-                    
+
                     ['token20' => $reserveDayLabel]
                 );
             } else {
