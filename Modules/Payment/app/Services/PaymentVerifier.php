@@ -10,8 +10,7 @@ class PaymentVerifier
 {
     public function __construct(
         protected GatewayManager $gatewayManager
-    ) {
-    }
+    ) {}
 
     public function verify(
         string $gateway,
@@ -20,7 +19,65 @@ class PaymentVerifier
 
         // ✅ پیدا کردن authority بر اساس درگاه
         $authority = $this->extractAuthority($gateway, $callback);
+        if (!$authority && $gateway === 'torobpay') {
+            $transactionId = $callback['transactionId'] ?? null;
 
+            if ($transactionId) {
+                $transaction = GatewayTransaction::where('id', (int) $transactionId)->first();
+
+                if ($transaction) {
+                    $driver = $this->gatewayManager->driver($gateway);
+
+                    return [
+                        'transaction' => $transaction,
+                        'verify' => $driver->verify($transaction, $callback),
+                    ];
+                }
+            }
+        }
+        if (!$authority && $gateway === 'snapp_pay') {
+            $transactionId = $callback['transactionId'] ?? null;
+
+            if ($transactionId) {
+                $transaction = GatewayTransaction::where('id', (int) $transactionId)->first();
+
+                if ($transaction) {
+                    $driver = $this->gatewayManager->driver($gateway);
+
+                    return [
+                        'transaction' => $transaction,
+                        'verify' => $driver->verify($transaction, $callback),
+                    ];
+                }
+            }
+        }
+        // دیجی‌پی: شناسایی تراکنش با providerId
+        if (!$authority && $gateway === 'digipay') {
+
+            $providerId = $callback['providerId'] ?? null;
+
+            if ($providerId && ctype_digit((string) $providerId)) {
+
+                $transaction = GatewayTransaction::where('id', (int) $providerId)
+                    ->where('gateway', 'digipay')
+                    ->first();
+
+                if ($transaction) {
+
+                    $driver = $this->gatewayManager->driver($gateway);
+
+                    return [
+                        'transaction' => $transaction,
+                        'verify' => $driver->verify($transaction, $callback),
+                    ];
+                }
+            }
+
+            Log::channel('payment')->error('DigiPay transaction not found', [
+                'providerId' => $providerId,
+                'gateway' => $gateway,
+            ]);
+        }
         if (!$authority) {
             Log::channel('payment')->error('Authority not found in callback', [
                 'gateway' => $gateway,
@@ -56,19 +113,19 @@ class PaymentVerifier
         switch ($gateway) {
             case 'parsian':
                 return $callback['Token'] ?? $callback['token'] ?? null;
-                
+
             case 'zarinpal':
                 return $callback['Authority'] ?? null;
-                
+
             case 'zibal':
                 return $callback['trackId'] ?? null;
-                
+
             default:
                 // حالت پیش‌فرض: هر کدوم که پیدا شد
-                return $callback['Authority'] 
-                    ?? $callback['trackId'] 
-                    ?? $callback['Token'] 
-                    ?? $callback['token'] 
+                return $callback['Authority']
+                    ?? $callback['trackId']
+                    ?? $callback['Token']
+                    ?? $callback['token']
                     ?? null;
         }
     }
