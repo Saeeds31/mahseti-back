@@ -372,7 +372,7 @@ class ProductsController extends Controller
     public function search(Request $request)
     {
         $query = Product::with(['categories'])
-            ->where('status', 'published')
+            ->whereIn('status', ['published', 'unpublished'])
             ->whereIn('sales_channel', ['online_only', 'both']);
 
         if ($search = trim((string) $request->get('search'))) {
