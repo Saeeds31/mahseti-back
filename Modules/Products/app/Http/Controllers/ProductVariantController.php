@@ -12,12 +12,14 @@ use Modules\Products\Http\Requests\ProductVariantStoreRequest;
 use Modules\Products\Http\Requests\ProductVariantUpdateRequest;
 use Modules\Products\Models\Product;
 use Modules\Products\Models\ProductVariant;
+use Modules\Products\Services\ProductActivityLogService;
 use Modules\Products\Services\ProductStockService;
 
 class ProductVariantController extends Controller
 {
     public function __construct(
         protected ProductStockService $productStockService,
+        protected ProductActivityLogService $activityLogger,
     ) {}
     // لیست واریانت‌های یک محصول
     public function index($id)
@@ -212,6 +214,7 @@ class ProductVariantController extends Controller
                 ->get();
 
             foreach ($variantsToDelete as $variantToDelete) {
+                $this->activityLogger->logVariantDeleted($variantToDelete);
                 $this->safeDeleteVariant($variantToDelete);
             }
 
@@ -231,7 +234,7 @@ class ProductVariantController extends Controller
                     $variant = ProductVariant::where('product_id', $product->id)
                         ->where('id', $variantData['id'])
                         ->firstOrFail();
-
+                    $original = $variant->getOriginal();
                     // ⛔ اگه wp_added=true بود، کلاً نادیده بگیر
                     if ($variant->wp_added) {
                         continue;
@@ -258,6 +261,7 @@ class ProductVariantController extends Controller
                     }
 
                     $variant->update($variantFields);
+                    $this->activityLogger->logVariantUpdated($variant, $original);
                 } else {
                     // واریانت جدید → همیشه wp_added=false
                     $variantFields = [
@@ -281,8 +285,8 @@ class ProductVariantController extends Controller
                     }
 
                     $variant = $product->variants()->create($variantFields);
+                    $this->activityLogger->logVariantCreated($variant);
                 }
-
                 // اگه values خالی بود یعنی کاربر می‌خواد واریانت بدون value باشه (به ندرت پیش میاد)
                 // ولی طبق درخواست، values اجباریه، پس همیشه sync می‌کنیم
                 $variant->values()->sync($variantData['values']);

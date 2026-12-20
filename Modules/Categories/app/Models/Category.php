@@ -42,4 +42,19 @@ class Category extends Model
         static::saved($clearCache);
         static::deleted($clearCache);
     }
+     public function descendantIds(): array
+    {
+        $ids = [$this->id];
+        foreach ($this->allChildren as $child) {
+            $ids = array_merge($ids, $child->descendantIds());
+        }
+        return $ids;
+    }
+
+    public function productsWithDescendants()
+    {
+        $ids = $this->descendantIds();
+
+        return Product::whereHas('categories', fn($q) => $q->whereIn('categories.id', $ids));
+    }
 }

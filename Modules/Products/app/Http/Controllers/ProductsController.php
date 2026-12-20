@@ -14,6 +14,7 @@ use Modules\Products\Http\Requests\ProductStoreRequest;
 use Modules\Products\Http\Requests\ProductUpdateRequest;
 use Modules\Products\Models\Product;
 use Modules\Products\Models\ProductVariant;
+use Modules\Products\Services\ProductActivityLogService;
 use Modules\Products\Services\ProductStockService;
 use Modules\Wishlist\Models\Wishlist;
 
@@ -21,6 +22,8 @@ class ProductsController extends Controller
 {
     public function __construct(
         protected ProductStockService  $productStockService,
+        protected ProductActivityLogService $activityLogger,
+
     ) {}
     // لیست محصولات
     public function index(Request $request)
@@ -99,6 +102,7 @@ class ProductsController extends Controller
         }
 
         $product = Product::create($data);
+        $this->activityLogger->logProductCreated($product);
 
         // دسته‌بندی‌ها
         if (!empty($data['categories'])) {
@@ -185,7 +189,7 @@ class ProductsController extends Controller
             ->where('wp_added', false)
             ->whereDoesntHave('values')
             ->first();
-
+        $original = $simpleVariant;
         if ($simpleVariant) {
             // موجودی محصول رو به این واریانت بده
             $simpleVariant->update([
@@ -193,6 +197,7 @@ class ProductsController extends Controller
                 'price' => $product->price ?? $simpleVariant->price,
                 'sku'   => $product->sku,
             ]);
+            $this->activityLogger->logVariantUpdated($simpleVariant, $original);
             $this->productStockService->sync($product);
             return;
         }
@@ -210,6 +215,7 @@ class ProductsController extends Controller
     public function update(ProductUpdateRequest $request, Product $product, NotificationService $notifications)
     {
         $data = $request->validated();
+        $original = $product->getOriginal();
 
         // main_image
         if ($request->hasFile('main_image')) {
@@ -251,7 +257,11 @@ class ProductsController extends Controller
             $hasValidDiscount = !empty($data['discount_value']) &&
                 !empty($data['discount_type']) &&
                 (empty($data['discount_end_at']) || $data['discount_end_at'] > now());
-
+            // اسنپ‌شات قبلی واریانت‌ها (قبل از آپدیت)
+            $variantOriginals = $product->variants()
+                ->get()
+                ->mapWithKeys(fn($v) => [$v->id => $v->getAttributes()])
+                ->toArray();
             if ($hasValidDiscount) {
                 // تخفیف معتبر → روی همه تنوع‌ها اعمال کن
                 $product->variants()->update([
@@ -275,9 +285,12 @@ class ProductsController extends Controller
                 $data['discount_start_at'] = null;
                 $data['discount_end_at'] = null;
             }
+            // ثبت لاگ آپدیت واریانت‌ها (با اسنپ‌شات قبلی)
+            $this->activityLogger->logVariantsBulkUpdated($product, $variantOriginals);
         }
         // اگر تخفیف ارسال نشده → هیچ کاری با تنوع‌ها نکن
         $product->update($data);
+        $this->activityLogger->logProductUpdated($product, $original);
 
         // دسته‌بندی‌ها
         if (!empty($data['categories'])) {
@@ -347,9 +360,11 @@ class ProductsController extends Controller
             ['product' => $product->id]
         );
         foreach ($product->variants as $variant) {
+            $this->activityLogger->logVariantDeleted($variant);
             $variant->values()->detach(); // unlink attribute values
             $variant->delete();
         }
+        $this->activityLogger->logProductDeleted($product);
         $product->delete();
         return response()->json(['message' => 'Product deleted successfully']);
     }
@@ -394,11 +409,20 @@ class ProductsController extends Controller
             // کش نمی‌شه
             $products = $this->buildProductsQuery($request)->paginate(18);
         }
-
+        $category = null;
+        if (($id = $request->get('category_ids')) && is_numeric($id)) {
+            $category = CacheService::rememberWithTags(
+                [CacheService::TAG_CATEGORIES],
+                CacheService::BASE_CATEGORIES . '_' . $id,
+                CacheService::TTL_ONE_MONTH,
+                fn() => Category::where('id', $id)->first()
+            );
+        }
         return response()->json([
             'success' => true,
             'message' => 'لیست محصولات',
             'data'    => $products,
+            'category'    => $category,
         ]);
     }
     private function shouldCacheProductsList(Request $request): bool
@@ -745,7 +769,9 @@ class ProductsController extends Controller
             ], 422);
         }
 
+        $original = $product->getOriginal();
         $product->update(['status' => 'trash']);
+        $this->activityLogger->logProductMovedToTrash($product, $original);
 
         $notifications->create(
             "انتقال به زباله‌دان",
@@ -772,11 +798,12 @@ class ProductsController extends Controller
                 'message' => 'این محصول در زباله‌دان نیست',
             ], 422);
         }
-
+        $original = $product->getOriginal();
         $product->update([
             'status'       => 'draft',
             'published_at' => null,
         ]);
+        $this->activityLogger->logProductRestoredFromTrash($product, $original);
 
         $notifications->create(
             "بازگردانی محصول",
