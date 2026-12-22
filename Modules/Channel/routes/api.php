@@ -3,11 +3,13 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Channel\Http\Controllers\Admin\ChannelController;
 use Modules\Channel\Http\Controllers\Admin\ChannelProductController;
+use Modules\Channel\Http\Controllers\Torob\TorobOrderController;
 use Modules\Channel\Http\Controllers\Torob\TorobProductController;
+use Modules\Channel\Http\Middleware\EnsureTorobOrdersEnabled;
 use Modules\Channel\Http\Middleware\VerifyTorobToken;
 
 
-Route::prefix('channel/torob')  
+Route::prefix('channel/torob')
     ->middleware(['api', VerifyTorobToken::class])
     ->group(function () {
         Route::post('v3/products', TorobProductController::class);
@@ -33,3 +35,5 @@ Route::prefix('v1/admin/channels')
         Route::put('{slug}/products/{productId}/exclude', [ChannelProductController::class, 'toggleExclude']);
         Route::post('{slug}/products/bulk-exclude', [ChannelProductController::class, 'bulkExclude']);
     });
+Route::get('/channel/torob/v1/orders', TorobOrderController::class)
+    ->middleware([VerifyTorobToken::class, EnsureTorobOrdersEnabled::class]);
