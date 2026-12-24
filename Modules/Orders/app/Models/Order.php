@@ -208,7 +208,7 @@ class Order extends Model
             'items.variant.values',
             'items.variant.values.attribute',
             'childOrders' => function ($q) {
-                $q->where('status', 'paid')->with([
+                $q->where('payment_status', 'paid')->with([
                     'user',
                     'address.province',
                     'address.city',
