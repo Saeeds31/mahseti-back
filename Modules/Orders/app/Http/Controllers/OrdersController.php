@@ -789,48 +789,35 @@ class OrdersController extends Controller
         $campaignResult   = $this->campaignService->resolve($subtotal);
         $campaignApplied  = $campaignResult && $campaignResult['applied'];
         $campaignDiscount = $campaignApplied ? $campaignResult['discount_amount'] : 0;
+        $shippingService = new ShippingService;
+        $reservationOrder = $shippingService->findReservation($request->parent_order_id, $user->id);
 
-        // 6.1 سفارش رزرو والد (در صورت وجود)
-        $reservationOrderId = $request->get('parent_order_id');
-        $reservationOrder = null;
-        if ($reservationOrderId) {
-            $reservationOrder = Order::where('id', $reservationOrderId)
-                ->where('user_id', $user->id)
-                ->where('status', 'reserved')
-                ->where('reserved_until', '>', now())
-                ->with(['shipping', 'address'])
-                ->first();
+        if ($request->filled('parent_order_id') && !$reservationOrder) {
+            return response()->json(['message' => 'رزرو انتخاب‌شده معتبر نیست یا منقضی شده است'], 422);
+        }
+        if ($reservationOrder) {
+            $address = $reservationOrder->address;
         }
 
-        // 6.2 روش حمل و هزینه
-        $freeMethod = Shipping::systemFree()->where('status', 1)->first();
+        $resolved = $shippingService->resolveForCart(
+            $request->shipping_id,
+            $address,
+            $subtotal,
+            (int) $cartItems->sum('quantity'),
+            $reservationOrder,
+            $campaignResult,
+            $request
+        );
 
-        if (!$reservationOrder && $campaignApplied && $campaignResult['free_shipping'] && $freeMethod) {
-            // ★ ارسال رایگان کمپین: بدون توجه به انتخاب کاربر، روش رایگان اجباری است
-            $shippingMethod = $freeMethod;
-            $shippingCost   = 0;
-        } else {
-            $shippingMethod = Shipping::find($request->shipping_id);
-
-            if (!$shippingMethod) {
-                return response()->json(['success' => false, 'message' => 'روش حمل معتبر نیست'], 400);
-            }
-            // روش سیستمی فقط توسط کمپین قابل استفاده است
-            if ($shippingMethod->is_system) {
-                return response()->json(['success' => false, 'message' => 'این روش حمل برای سفارش شما مجاز نیست'], 422);
-            }
-
-            if ($reservationOrder) {
-                $shippingCost = $shippingMethod->cost - $reservationOrder->shipping_cost;
-            } else {
-                $shippingCost = (new ShippingService)->calculateCost(
-                    $request->shipping_id,
-                    $address->province_id,
-                    $address->city_id,
-                    $subtotal
-                );
-            }
+        if (!$resolved) {
+            return response()->json([
+                'code' => 'invalid_shipping',
+                'message' => 'روش ارسال برای این سبد معتبر نیست، دوباره انتخاب کنید',
+            ], 422);
         }
+
+        $shippingMethod = $resolved['shipping'];
+        $shippingCost = $resolved['cost'];
 
         // 7. جمع نهایی
         $total = max(0, $subtotal - $discountAmount - $campaignDiscount + $shippingCost);
@@ -1147,45 +1134,36 @@ class OrdersController extends Controller
         }
 
         // 4) کمپین + هزینه حمل
-        $campaignResult   = $this->campaignService->resolve($subtotal - $productDiscount);
+        $campaignResult   = $this->campaignService->resolve($subtotal);
         $campaignApplied  = $campaignResult && $campaignResult['applied'];
         $campaignDiscount = $campaignApplied ? $campaignResult['discount_amount'] : 0;
 
-        $reservationOrderId = $request->get('reservation_order_id');
-        $reservationOrder = null;
-        if ($reservationOrderId) {
-            $reservationOrder = Order::where('id', $reservationOrderId)
-                ->where('user_id', $user->id)
-                ->where('status', 'reserved')
-                ->where('reserved_until', '>', now())
-                ->with(['shipping', 'address'])
-                ->first();
+        $shippingService = new ShippingService;
+        $reservationOrder = $shippingService->findReservation($request->reservation_order_id, $user->id);
+
+        if ($request->filled('reservation_order_id') && !$reservationOrder) {
+            return response()->json(['success' => false, 'message' => 'رزرو معتبر نیست'], 422);
+        }
+        if ($reservationOrder) {
+            $address = $reservationOrder->address->load(['province', 'city']);
         }
 
-        $freeMethod = Shipping::systemFree()->where('status', 1)->first();
+        $resolved = $shippingService->resolveForCart(
+            $request->shipping_id,
+            $address,
+            $subtotal,
+            (int) $cartItems->sum('quantity'),
+            $reservationOrder,
+            $campaignResult,
+            $request
+        );
 
-        if (!$reservationOrder && $campaignApplied && $campaignResult['free_shipping'] && $freeMethod) {
-            $shipping = $freeMethod;
-            $shippingCost = 0;
-        } else {
-            $shipping = Shipping::find($request->shipping_id);
-            if (!$shipping) {
-                return response()->json(['success' => false, 'message' => 'روش حمل معتبر نیست'], 400);
-            }
-            if ($shipping->is_system) {
-                return response()->json(['success' => false, 'message' => 'این روش حمل برای سفارش شما مجاز نیست'], 422);
-            }
-            $shippingCost = $reservationOrder
-                ? $shipping->cost - $reservationOrder->shipping_cost
-                : (new ShippingService)->calculateCost(
-                    $request->shipping_id,
-                    $address->province_id,
-                    $address->city_id,
-                    $subtotal
-                );
+        if (!$resolved) {
+            return response()->json(['success' => false, 'code' => 'invalid_shipping', 'message' => 'روش ارسال را دوباره انتخاب کنید'], 422);
         }
 
-
+        $shipping = $resolved['shipping'];
+        $shippingCost = $resolved['cost'];
         // --------------------------------------------------------
         // 5) محاسبه تخفیف کپن
         // --------------------------------------------------------

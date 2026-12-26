@@ -2,6 +2,7 @@
 
 namespace Modules\Shipping\Services;
 
+use Modules\Orders\Models\Order;
 use Modules\Shipping\Models\Shipping;
 
 
@@ -216,5 +217,56 @@ class ShippingService
         }
 
         return $method;
+    }
+    public function findReservation($orderId, int $userId): ?Order
+    {
+        if (!$orderId) return null;
+
+        return Order::where('id', $orderId)
+            ->where('user_id', $userId)
+            ->where('status', 'reserved')
+            ->where('payment_status', 'paid')
+            ->where('reserved_until', '>', now())
+            ->with([
+                'address',
+                'shipping',
+                'items',
+                'childOrders' => fn($q) => $q->where('status', 'paid')->with('items'),
+            ])
+            ->first();
+    }
+
+    /** خروجی null یعنی این روش برای این سبد مجاز نیست */
+    public function resolveForCart($shippingId, $address, $subtotal, int $quantity, $reservation, $campaign, $request): ?array
+    {
+        if (!$reservation && $campaign && $campaign['applied'] && $campaign['free_shipping']) {
+            $free = Shipping::systemFree()->where('status', 1)->first();
+            if ($free) return ['shipping' => $free, 'cost' => 0];
+        }
+
+        $shipping = Shipping::with('conditions')->find($shippingId);
+        if (!$shipping) return null;
+
+        if ($reservation) {
+            $subtotal += $reservation->total_subtotal_with_paid_children;
+            $quantity += $reservation->total_quantity_with_paid_children;
+            $address = $reservation->address;
+
+            $reserved = Shipping::with('conditions')->find($reservation->shipping_id);
+
+            // اگر روش رزرو هنوز معتبر است، فقط همان مجاز است (مثل frontShipping)
+            if ($reserved && $this->checkShippingValidity($reserved, $subtotal, $quantity, $address, $request)) {
+                return $shipping->id == $reserved->id ? ['shipping' => $reserved, 'cost' => 0] : null;
+            }
+            if ($shipping->id == $reservation->shipping_id) return null;
+        }
+
+        if (!$shipping->status || $shipping->is_system) return null;
+        if (!$this->checkShippingValidity($shipping, $subtotal, $quantity, $address, $request)) return null;
+        if ($address->city_id == 864 && in_array($shipping->id, [7, 8, 11])) return null;
+
+        $cost = (int) $shipping->cost - (int) ($reservation?->shipping_cost ?? 0);
+
+        return ['shipping' => $shipping, 'cost' => $cost];
     }
 }
