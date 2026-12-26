@@ -69,8 +69,13 @@ class OrdersController extends Controller
             // ارسال پیامک
             try {
                 if ($order->user && $order->user->mobile) {
+                    $result = match ($order->shipping_id) {
+                        3 => 'inpersonpickup',
+                        2 => 'deliverybycourier',
+                        default => 'change-order-status',
+                    };
                     $this->smsService->sendToKavenegar(
-                        'change-order-status',
+                        $result,
                         $order->user->mobile,
                         $order->id,
                         [

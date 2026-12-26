@@ -122,13 +122,9 @@ class PaymentCompletionService
                     ['token20' => $reserveDayLabel]
                 );
             } else {
-                $result = match ($order->shipping_id) {
-                    3 => 'inpersonpickup',
-                    2 => 'deliverybycourier',
-                    default => 'createorderuser',
-                };
+
                 $this->smsService->sendToKavenegar(
-                    $result,
+                    'createorderuser',
                     $user->mobile,
                     $order->id,
                     ['token20' => $user->getDisplayName($order->address->receiver_name)]
