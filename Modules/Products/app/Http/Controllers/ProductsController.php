@@ -740,6 +740,7 @@ class ProductsController extends Controller
                 'images:id,product_id,path',
                 'variants:id,product_id,price,stock'
             ])
+            ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get();
         // اگر مشابه پیدا نشد → fallback

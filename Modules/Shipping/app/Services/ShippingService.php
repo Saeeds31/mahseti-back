@@ -263,7 +263,7 @@ class ShippingService
 
         if (!$shipping->status || $shipping->is_system) return null;
         if (!$this->checkShippingValidity($shipping, $subtotal, $quantity, $address, $request)) return null;
-        if ($address->city_id == 864 && in_array($shipping->id, [7, 8, 11])) return null;
+        if ($address->city_id == 864 && in_array($shipping->id, [7, 8, 11,16,17,19])) return null;
 
         $cost = (int) $shipping->cost - (int) ($reservation?->shipping_cost ?? 0);
 
