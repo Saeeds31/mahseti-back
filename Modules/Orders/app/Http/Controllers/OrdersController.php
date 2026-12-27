@@ -1226,6 +1226,7 @@ class OrdersController extends Controller
         $query = Order::with([
             'items.product',
             'address',
+            'anipoOrder',
             'shipping',
             'childOrders' => function ($q) {
                 $q->with(['items.product', 'address', 'shipping']);
@@ -1273,6 +1274,7 @@ class OrdersController extends Controller
             ->with([
                 'cardTransferReceipt',
                 'cardTransferReceipt.admin',
+                
             ])
             ->where('id', $orderId)
             ->where('user_id', $user->id)
